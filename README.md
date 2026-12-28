@@ -30,4 +30,34 @@ knappen "Toolbox" i makrofönstret eller addon-menyn vid minimappen.
 | `Tangent.lua` | Krockar mellan modifiers och andra bindningar. |
 | `UI.lua` | Fönstret. |
 | `Start.lua` | SavedVariables, kommandon, knappen i makrofönstret. |
-# MacroToolbox
+
+## Installation
+
+1. Hämta `MacroToolbox-<version>.zip` under [Releases](https://github.com/JoachimAberg/MacroToolbox/releases).
+2. Packa upp den i `World of Warcraft\_forever_\Interface\AddOns\`, så att det blir en mapp som heter `MacroToolbox`.
+3. Starta spelet och skriv `/mtb`.
+
+## Bygga och släppa
+
+GitHub bygger zip-filen automatiskt (`.github/workflows/build.yml`). En tagg som
+`v0.2.0` blir en Release med zip-filen.
+
+1. Höj `## Version:` i `MacroToolbox.toc`.
+2. Committa och tagga med samma version (annars stoppas bygget):
+   ```
+   git add -A
+   git commit -m "Version 0.2.1"
+   git tag v0.2.1
+   git push
+   git push origin v0.2.1
+   ```
+
+Varje push till `main` byggs också. Den zip-filen ligger under
+*Actions → körningen → Artifacts*. Bygget kan även startas för hand under
+*Actions → Bygg → Run workflow*.
+
+Lokalt: `build.bat` (Windows) eller `./build.sh` (Linux, macOS, Git Bash).
+Zip-filen hamnar i `dist/`.
+
+Nya filer måste läggas till i `MacroToolbox.toc`, annars kommer de inte med.
+Bilder och ljud (`.tga`, `.blp`, `.ogg`, `.mp3`) tas med ändå.

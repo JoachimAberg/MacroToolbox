@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Macro Toolbox
+## Notes: Build macros without writing them: several spells on one key, mouseover and gear swaps.
+## Author: Joachim
+## Version: 0.2.0
+## SavedVariables: MacroToolboxDB
+## SavedVariablesPerCharacter: MacroToolboxCharDB
+## IconTexture: Interface\Icons\INV_Misc_Wrench_01
+## AddonCompartmentFunc: MacroToolbox_OnAddonCompartmentClick
+
+Logik.lua
+Data.lua
+Makron.lua
+Tangent.lua
+UI.lua
+Start.lua
