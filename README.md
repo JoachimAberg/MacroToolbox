@@ -1,7 +1,8 @@
 # MacroToolbox
 
 Bygg makron i WoW Forever utan att skriva dem själv. Öppna med `/mtb`, `/makro`,
-knappen "Toolbox" i makrofönstret eller addon-menyn vid minimappen.
+knappen vid minimappen, "Toolbox" i makrofönstret eller addon-menyn.
+Dra minimapknappen för att flytta den. `/mtb minimap` döljer eller visar den.
 
 ## Så funkar det
 
@@ -30,6 +31,7 @@ knappen "Toolbox" i makrofönstret eller addon-menyn vid minimappen.
 | `Makron.lua` | Skapar, uppdaterar, hittar och tar bort makron. |
 | `Tangent.lua` | Krockar mellan modifiers och andra bindningar. |
 | `UI.lua` | Fönstret. |
+| `Minimap.lua` | Knappen vid minimappen. |
 | `Start.lua` | SavedVariables, kommandon, knappen i makrofönstret. |
 
 ## Installation
