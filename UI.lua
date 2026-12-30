@@ -15,6 +15,7 @@ local draft = L.NewDraft()
 local page = "rows"                  -- "rows", "seq" eller "gear"
 local source = "spells"              -- "spells", "items", "slots", "macros"
 local selRow, selMod, selSlot = "none", "none", nil
+local selStance                      -- form-ID, nil = alla former
 local allRanks = false
 local rows, cells, steps, srcTabs = {}, {}, {}, {}
 
@@ -131,19 +132,41 @@ end
 
 -- ---------------------------------------------------------------- Ändra utkastet
 
+-- Raderna för vald form
+local function Rows()
+    if not selStance then return draft.rows end
+    local st = draft.stances[selStance]
+    return st and st.rows or {}
+end
+
+local function PutRow(key, a)
+    if not selStance then draft.rows[key] = a return end
+    local st = draft.stances[selStance]
+    if not st then
+        if not a then return end
+        st = { rows = {} }
+        for _, x in ipairs(D.Stances()) do
+            if x.id == selStance then st.name, st.icon = x.name, x.icon end
+        end
+        draft.stances[selStance] = st
+    end
+    st.rows[key] = a
+    if not next(st.rows) then draft.stances[selStance] = nil end
+end
+
 local function SetRow(key, a)
     if not a then return end
     if a.kind == "item" and not (a.usable or a.equip) then
         return Say(a.name .. " can't be used or equipped.")
     end
-    local old = draft.rows[key]
+    local old = Rows()[key]
     if L.IsSeq(old) then
         return Say("That row is a sequence. Edit it under Sequence, or clear it first.")
     end
     local new = L.Copy(a)
     -- Målet följer med när man byter förmåga. Platser har inget eget mål.
     new.target = a.kind ~= "slot" and old and old.target or "std"
-    draft.rows[key] = new
+    PutRow(key, new)
     Say()
     U.Refresh()
 end
@@ -154,23 +177,23 @@ local function SetStep(pos, a)
     if a.kind == "item" and not a.usable then
         return Say(a.name .. " has no use effect, so the sequence would get stuck on it.")
     end
-    local old = draft.rows[selRow]
+    local old = Rows()[selRow]
     local list = L.Copy(L.Steps(old))
     if not (pos and list[pos]) then pos = #list + 1 end
     if pos > L.MAX_STEPS then return Say("A sequence can have at most " .. L.MAX_STEPS .. " steps.") end
     list[pos] = a
-    draft.rows[selRow] = L.FromSteps(list, old)
+    PutRow(selRow, L.FromSteps(list, old))
     Say()
     U.Refresh()
 end
 
 local function MoveStep(from, to)
-    local old = draft.rows[selRow]
+    local old = Rows()[selRow]
     local list = L.Copy(L.Steps(old))
     if not list[from] then return end
     local st = table.remove(list, from)
     if to then table.insert(list, math.min(to, #list + 1), st) end -- utan to: ta bort steget
-    draft.rows[selRow] = L.FromSteps(list, old)
+    PutRow(selRow, L.FromSteps(list, old))
     U.Refresh()
 end
 
@@ -208,8 +231,10 @@ end
 local function LoadDraft(d)
     draft = L.Copy(d)
     draft.rows, draft.gear = draft.rows or {}, draft.gear or {}
-    selRow, selMod, selSlot = "none", "none", nil
-    page = next(draft.rows) == nil and next(draft.gear) ~= nil and "gear" or "rows"
+    draft.stances = draft.stances or {}
+    selRow, selMod, selSlot, selStance = "none", "none", nil, nil
+    if not next(draft.rows) then selStance = next(draft.stances) end
+    page = not next(draft.rows) and not selStance and next(draft.gear) and "gear" or "rows"
     if f then
         f.name:SetText(draft.name or "")
         Say()
@@ -377,16 +402,58 @@ local function CreateList()
     f.list = box
 end
 
+-- ---------------------------------------------------------------- Val av form
+
+local function FormWord() return L.formWord == "form" and "form" or "stance" end
+
+local function StanceDropdown(parent, x, y, w)
+    local dd = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    dd:SetPoint("TOPLEFT", x, y)
+    dd:SetWidth(w)
+    dd:SetupMenu(function(_, root)
+        local function Is(id) return (selStance or "any") == id end
+        local function Set(id)
+            selStance = id ~= "any" and id or nil
+            if selRow == "always" then selRow = "none" end
+            Later()
+        end
+        local function Add(id, name, set)
+            local n = 0
+            for _ in pairs(set or {}) do n = n + 1 end
+            root:CreateRadio(name .. (n > 0 and " |cff66ff66(" .. n .. ")|r" or ""), Is, Set, id)
+        end
+        Add("any", "Any " .. FormWord(), draft.rows)
+        local known = {}
+        for _, st in ipairs(D.Stances()) do
+            known[st.id] = true
+            Add(st.id, st.name, draft.stances[st.id] and draft.stances[st.id].rows)
+        end
+        -- Former från en annan karaktär ska gå att se och tömma
+        for id, st in pairs(draft.stances) do
+            if not known[id] then Add(id, st.name .. " |cffff8866(missing)|r", st.rows) end
+        end
+    end)
+    return dd
+end
+
+local function HasStances() return #D.Stances() > 0 or next(draft.stances) ~= nil end
+
 -- ---------------------------------------------------------------- Fliken Tangent
 
 local function CreateRows(parent)
     local p = CreateFrame("Frame", nil, parent)
     p:SetAllPoints()
+    p.stanceLabel = Text(p, "GameFontNormal")
+    p.stanceLabel:SetPoint("TOPLEFT", 14, -14)
+    p.stanceLabel:SetText("In " .. FormWord() .. ":")
+    p.stance = StanceDropdown(p, 112, -7, 150)
+    p.hint = Text(p, "GameFontDisableSmall")
+
     for i, def in ipairs(ROW_DEFS) do
         local key = def[1]
         local r = CreateFrame("Button", nil, p)
-        r:SetHeight(37)
-        r:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 39 - (key == "always" and 6 or 0))
+        r:SetHeight(33)
+        r:SetPoint("TOPLEFT", 6, -38 - (i - 1) * 35 - (key == "always" and 5 or 0))
         r:SetPoint("RIGHT", -6, 0)
         r.bg = r:CreateTexture(nil, "BACKGROUND")
         r.bg:SetAllPoints()
@@ -396,7 +463,7 @@ local function CreateRows(parent)
         r.label:SetWidth(100)
         r.label:SetText(def[2])
 
-        r.slot = Slot(r, 32)
+        r.slot = Slot(r, 30)
         r.slot:SetPoint("LEFT", 110, 0)
         r.name = Text(r, "GameFontHighlight")
         r.name:SetPoint("LEFT", r.slot, "RIGHT", 8, 0)
@@ -408,8 +475,8 @@ local function CreateRows(parent)
         dd:SetupMenu(function(_, root)
             for _, t in ipairs(L.TARGETS) do
                 root:CreateRadio(t.text,
-                    function(id) local a = draft.rows[key] return ((a and a.target) or "std") == id end,
-                    function(id) if draft.rows[key] then draft.rows[key].target = id Later() end end,
+                    function(id) local a = Rows()[key] return ((a and a.target) or "std") == id end,
+                    function(id) if Rows()[key] then Rows()[key].target = id Later() end end,
                     t.id)
             end
         end)
@@ -419,13 +486,13 @@ local function CreateRows(parent)
         r.clear:SetSize(20, 20)
         r.clear:SetFrameLevel(r:GetFrameLevel() + 2)
         r.clear:SetPoint("RIGHT", -4, 0)
-        r.clear:SetScript("OnClick", function() draft.rows[key] = nil U.Refresh() end)
+        r.clear:SetScript("OnClick", function() PutRow(key, nil) U.Refresh() end)
 
         local function Click(self, button)
             if TakeCursor(function(a) SetRow(key, a) end) then return end
-            if button == "RightButton" then draft.rows[key] = nil end
+            if button == "RightButton" then PutRow(key, nil) end
             selRow = key
-            if self == r.slot and L.IsSeq(draft.rows[key]) then return U.SetPage("seq") end
+            if self == r.slot and L.IsSeq(Rows()[key]) then return U.SetPage("seq") end
             U.Refresh()
         end
         local function Drop() TakeCursor(function(a) SetRow(key, a) end) end
@@ -435,7 +502,7 @@ local function CreateRows(parent)
         r.slot:SetScript("OnClick", Click)
         r.slot:SetScript("OnReceiveDrag", Drop)
         r.slot:SetScript("OnEnter", function(self)
-            if draft.rows[key] then return Tooltip(self, draft.rows[key]) end
+            if Rows()[key] then return Tooltip(self, Rows()[key]) end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(def[2])
             if key == "always" then
@@ -451,12 +518,30 @@ local function CreateRows(parent)
 end
 
 local function RefreshRows()
-    local active = L.ActiveRow(draft, IsShiftKeyDown(), IsControlKeyDown(), IsAltKeyDown())
+    local form = GetShapeshiftForm() or 0
+    local active, layer = L.ActiveRow(draft, IsShiftKeyDown(), IsControlKeyDown(), IsAltKeyDown(), form)
+    -- En tom rad för formen man står i använder raden för alla former
+    local here = layer == selStance or (not layer and selStance and L.FormIndex(selStance) == form)
+
+    local p, has = f.rowsPage, HasStances()
+    p.stanceLabel:SetShown(has)
+    p.stance:SetShown(has)
+    if has then p.stance:GenerateMenu() end
+    p.hint:ClearAllPoints()
+    p.hint:SetPoint("TOPLEFT", has and 272 or 14, -15)
+    p.hint:SetPoint("RIGHT", p, "RIGHT", -8, 0)
+    p.hint:SetText(not has and "Drag spells or items here, or click a row and pick from the list."
+        or selStance and "Empty rows use Any " .. FormWord() .. "."
+        or "Used unless a " .. FormWord() .. " has its own row.")
     for key, r in pairs(rows) do
-        local a = draft.rows[key]
+        local a = Rows()[key]
         r.slot.icon:SetTexture(a and (a.icon or L.AUTO_ICON) or nil)
         r.slot.sel:SetShown(key == selRow)
+        r:SetShown(key ~= "always" or not selStance)
         local text = a and (a.text or a.name) or "|cff808080empty|r"
+        if not a and selStance and draft.rows[key] then
+            text = "|cff808080" .. draft.rows[key].name .. " (any)|r"
+        end
         if L.IsSeq(a) then
             local names = {}
             for i, st in ipairs(a.steps) do names[i] = st.name end
@@ -466,7 +551,7 @@ local function RefreshRows()
         r.target:SetShown(a ~= nil and a.kind ~= "slot")
         r.clear:SetShown(a ~= nil)
         if a then r.target:GenerateMenu() end
-        if key == active then r.bg:SetColorTexture(0.2, 0.8, 0.3, 0.18)
+        if key == active and here then r.bg:SetColorTexture(0.2, 0.8, 0.3, 0.18)
         elseif key == selRow then r.bg:SetColorTexture(1, 0.82, 0, 0.12)
         else r.bg:SetColorTexture(1, 1, 1, 0.04) end
     end
@@ -475,9 +560,9 @@ end
 -- ---------------------------------------------------------------- Fliken Sequence
 
 local function Reset()
-    local a = draft.rows[selRow]
+    local a = Rows()[selRow]
     if not a then return {} end
-    a.reset = a.reset or {}
+    a.reset = a.reset or { target = true }
     return a.reset
 end
 
@@ -498,7 +583,8 @@ local function CreateSeq(parent)
             end
         end
     end)
-    local clear = Button(p, "Clear", 60, function() draft.rows[selRow] = nil U.Refresh() end)
+    p.stance = StanceDropdown(p, 268, -10, 146)
+    local clear = Button(p, "Clear", 60, function() PutRow(selRow, nil) U.Refresh() end)
     clear:SetPoint("TOPRIGHT", -10, -11)
 
     for i = 1, L.MAX_STEPS do
@@ -570,10 +656,12 @@ end
 
 local function RefreshSeq()
     if selRow == "always" then selRow = "none" end
-    local p, a = f.seqPage, draft.rows[selRow]
+    local p, a = f.seqPage, Rows()[selRow]
     local list = L.Steps(a)
     local isSeq = L.IsSeq(a)
     p.mod:GenerateMenu()
+    p.stance:SetShown(HasStances())
+    p.stance:GenerateMenu()
     for i, c in ipairs(steps) do
         local st = list[i]
         c.step = st
@@ -743,7 +831,10 @@ local function CheckKey(key)
     StopCapture()
     draft.name = f.name:GetText()
     local list = T.Conflicts(draft, key)
+    local lost = T.ShiftLost(draft, key)
+    if lost then Say(key .. ": Windows drops Shift on the numpad. Use Ctrl or another key.") end
     if #list == 0 then
+        if lost then return end
         return Say(key .. ": nothing in the way, all modifiers reach the macro.", true)
     end
     local lines, free = {}, 0
@@ -770,6 +861,10 @@ end
 local function Warnings(body, fits, short)
     if not fits then
         return "|cffff5555Too long. Remove something, or use a saved set for the gear.|r"
+    end
+    local missing = L.MissingStances(draft)
+    if #missing > 0 then
+        return "|cffffcc55This character doesn't have " .. table.concat(missing, ", ") .. ", so those rows are left out.|r"
     end
     local clash = T.SelfCastClash(draft)
     if clash then
@@ -806,7 +901,7 @@ function U.Refresh()
     local icon = draft.icon
     if not icon and index then icon = select(2, GetMacroInfo(index)) end
     if not icon then
-        local first = draft.rows.none or draft.rows.shift or draft.rows.ctrl or draft.rows.alt
+        local first = L.FirstRow(draft, { "none", "shift", "ctrl", "alt" })
         icon = first and first.icon or L.IconFor(draft, body)
     end
     f.icon.icon:SetTexture(icon)
@@ -961,7 +1056,7 @@ local function CreateMain()
     local pending
     f:SetScript("OnEvent", function(_, event)
         if not f:IsShown() then return end
-        if event == "MODIFIER_STATE_CHANGED" then
+        if event == "MODIFIER_STATE_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" then
             if page == "rows" then RefreshRows() end
         elseif event == "CURSOR_CHANGED" then
             local on = D.CursorUsable()
@@ -980,7 +1075,7 @@ local function CreateMain()
         end
     end)
     for _, e in ipairs({ "MODIFIER_STATE_CHANGED", "CURSOR_CHANGED", "PLAYER_REGEN_DISABLED", "SPELLS_CHANGED",
-        "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_MACROS" }) do
+        "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_MACROS", "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS" }) do
         f:RegisterEvent(e)
     end
 end

@@ -15,6 +15,9 @@ Dra minimapknappen för att flytta den. `/mtb minimap` döljer eller visar den.
 4. **Create macro**, och dra sedan ikonen till en action bar.
 
 - En modifier som används gör bara det du lagt på den. Standardraden följer inte med.
+- **Former och stances:** välj form ovanför raderna för att ge den egna rader. Tomma rader
+  använder "Any". Numren i makrot (`form:1`) räknas ut automatiskt och uppdateras när du
+  lär dig en ny form. Gäller inte fliken Gear.
 - "Always first" används före raderna, t.ex. en trinket.
 - "Check key" ser om t.ex. Shift+1 redan är bunden till något annat.
 - Blir makrot över 255 tecken kortas det automatiskt (`item:ID` i stället för namn).
@@ -65,7 +68,9 @@ GitHub bygger zip-filen automatiskt (`.github/workflows/build.yml`). En tagg som
 `v0.2.0` blir en Release med zip-filen.
 
 1. Höj `## Version:` i `MacroToolbox_dev.toc`.
-2. Committa och tagga med samma version (annars stoppas bygget):
+2. Lägg till ett avsnitt för versionen överst i `CHANGELOG.md`, på engelska (`## 0.2.1`).
+   Det blir texten på releasen, och den går att klistra in på CurseForge.
+3. Committa och tagga med samma version (annars stoppas bygget):
    ```
    git add -A
    git commit -m "Version 0.2.1"

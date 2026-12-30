@@ -193,6 +193,40 @@ function D.EquipmentSets()
     return list
 end
 
+-- ---------------------------------------------------------------- Former (stances)
+
+local CLASS = select(2, UnitClass("player"))
+L.formWord = CLASS == "DRUID" and "form" or "stance"
+
+-- Dire Bear Form ersätter Bear Form, så de räknas som samma form
+local SAME_FORM = { [9634] = 5487 }
+
+-- Karaktärens former: { id, name, icon, index }
+function D.Stances()
+    local list = {}
+    for i = 1, GetNumShapeshiftForms() or 0 do
+        local _, _, _, spellID = GetShapeshiftFormInfo(i)
+        local name = spellID and C_Spell.GetSpellName(spellID)
+        if name then
+            list[#list + 1] = {
+                id = SAME_FORM[spellID] or spellID, name = name,
+                icon = C_Spell.GetSpellTexture(spellID), index = i,
+            }
+        end
+    end
+    -- En warrior står alltid i någon stance
+    if #list > 0 and CLASS ~= "WARRIOR" then
+        list[#list + 1] = { id = 0, name = CLASS == "DRUID" and "No form (caster)" or "No stance", index = 0 }
+    end
+    return list
+end
+
+function L.FormIndex(id)
+    if id == 0 then return 0 end
+    for _, st in ipairs(D.Stances()) do if st.id == id then return st.index end end
+    return nil
+end
+
 -- ---------------------------------------------------------------- Muspekaren
 
 -- Det som hålls med muspekaren, eller nil

@@ -14,6 +14,13 @@ EventUtil.ContinueOnAddOnLoaded(ADDON, function()
     ns.Minimap.Create()
 end)
 
+-- UPDATE_MACROS: makrona kan läsas in efter formerna när man loggar in
+local events = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_MACROS", "PLAYER_REGEN_ENABLED" }) do
+    events:RegisterEvent(e)
+end
+events:SetScript("OnEvent", function() if ns.db then ns.Makron.SyncForms() end end)
+
 for i, cmd in ipairs(ns.SLASH_COMMANDS) do _G["SLASH_" .. ns.KEY .. i] = cmd end
 SlashCmdList[ns.KEY] = function(msg)
     if (msg or ""):lower():find("^%s*minimap%s*$") then return ns.Minimap.Toggle() end

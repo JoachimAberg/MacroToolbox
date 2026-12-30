@@ -36,6 +36,14 @@ function T.Conflicts(draft, key)
     return list
 end
 
+-- Windows släpper Shift när man trycker på siffrorna (och kommat) på numpaden,
+-- så Shift+numpad når aldrig ett makro. Det syns inte bland bindningarna.
+function T.ShiftLost(draft, key)
+    if IsMacClient and IsMacClient() then return false end
+    if not (key:find("^NUMPAD%d$") or key == "NUMPADDECIMAL") then return false end
+    return L.ModUsed(draft, "shift") or L.ModUsed(draft, "shiftctrl") or L.ModUsed(draft, "shiftalt")
+end
+
 function T.Free(list)
     if InCombatLockdown() then return false end
     for _, c in ipairs(list) do
@@ -56,7 +64,7 @@ function T.SelfCastClash(draft)
     local key = GetModifiedClick and GetModifiedClick("SELFCAST")
     if not key or key == "NONE" then return nil end
     for _, m in ipairs({ "shift", "ctrl", "alt" }) do
-        local a = draft.rows[m]
+        local a = L.FirstRow(draft, { m })
         if key:lower():find(m, 1, true) and a and (a.kind == "spell" or a.kind == "seq") and a.helpful
             and (a.target or "std") == "std" then
             return m

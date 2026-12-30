@@ -105,7 +105,7 @@ function M.Save(draft, force)
     if not index then return nil, "The game refused to create the macro." end
 
     draft.name = name
-    draft.saved = { name = name, perChar = draft.perChar, body = body }
+    draft.saved = { name = name, perChar = draft.perChar, body = body, forms = L.FormSignature(draft) }
     -- Bytte det mellan konto och karaktär finns det gamla kvar: då är det ett eget makro
     Remember(draft, sameScope and old or nil)
     return M.IndexOf(draft) or index
@@ -121,4 +121,24 @@ function M.Delete(entry)
         if store[i] == entry.draft then table.remove(store, i) end
     end
     return true
+end
+
+-- Formernas nummer ändras när man lär sig en ny form. Då skrivs de makron om som
+-- byggdes med de gamla numren. Makron som ändrats utanför addonen lämnas ifred.
+function M.SyncForms()
+    if InCombatLockdown() or (MacroFrame and MacroFrame:IsShown()) then return end
+    for _, perChar in ipairs({ true, false }) do
+        for _, d in ipairs(Store(perChar)) do
+            local forms = d.saved.forms and L.FormSignature(d)
+            local index = forms and forms ~= d.saved.forms and M.IndexOf(d)
+            if index and Clean(select(3, GetMacroInfo(index))) == Clean(d.saved.body) then
+                local body, fits = L.Compile(d)
+                if fits then
+                    EditMacro(index, d.saved.name, L.IconFor(d, body), body)
+                    d.saved.body, d.saved.forms = body, forms
+                    print(ns.TITLE .. ": updated \"" .. d.saved.name .. "\" because your forms or stances have changed.")
+                end
+            end
+        end
+    end
 end
