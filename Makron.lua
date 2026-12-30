@@ -12,7 +12,7 @@ local ACC = Constants.MacroConsts.MAX_ACCOUNT_MACROS
 local CHAR = Constants.MacroConsts.MAX_CHARACTER_MACROS
 
 local function Store(perChar)
-    return perChar and MacroToolboxCharDB.drafts or MacroToolboxDB.drafts
+    return perChar and ns.charDb.drafts or ns.db.drafts
 end
 
 local function Clean(s) return ((s or ""):gsub("%s+$", "")) end

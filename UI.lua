@@ -287,7 +287,7 @@ local function InitEntry(b, a)
         b.del:SetFrameLevel(b:GetFrameLevel() + 2)
         b.del:SetPoint("RIGHT", -2, 0)
         b.del:SetScript("OnClick", function()
-            StaticPopup_Show("MACROTOOLBOX_DELETE", b.a.name, nil, b.a)
+            StaticPopup_Show(ns.KEY .. "_DELETE", b.a.name, nil, b.a)
         end)
         b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         b:RegisterForDrag("LeftButton")
@@ -695,7 +695,7 @@ local function Save(force)
     draft.name = f.name:GetText()
     local index, why, name = M.Save(draft, force)
     if index then return AfterSave(index) end
-    if why == "exists" then return StaticPopup_Show("MACROTOOLBOX_REPLACE", name) end
+    if why == "exists" then return StaticPopup_Show(ns.KEY .. "_REPLACE", name) end
     Say(why)
 end
 
@@ -706,13 +706,13 @@ local function PickupSaved()
     PickupMacro(index)
 end
 
-StaticPopupDialogs["MACROTOOLBOX_REPLACE"] = {
+StaticPopupDialogs[ns.KEY .. "_REPLACE"] = {
     text = "A macro named \"%s\" already exists. Do you want to overwrite it?",
     button1 = "Overwrite", button2 = CANCEL,
     OnAccept = function() Save(true) end,
     timeout = 0, whileDead = 1, hideOnEscape = 1, showAlert = 1,
 }
-StaticPopupDialogs["MACROTOOLBOX_DELETE"] = {
+StaticPopupDialogs[ns.KEY .. "_DELETE"] = {
     text = "Delete the macro \"%s\"? It will also disappear from your action bars.",
     button1 = "Delete", button2 = CANCEL,
     OnAccept = function(_, entry)
@@ -723,7 +723,7 @@ StaticPopupDialogs["MACROTOOLBOX_DELETE"] = {
     end,
     timeout = 0, whileDead = 1, hideOnEscape = 1, showAlert = 1,
 }
-StaticPopupDialogs["MACROTOOLBOX_FREE"] = {
+StaticPopupDialogs[ns.KEY .. "_FREE"] = {
     text = "These keys are already bound, so they never reach the macro:\n\n%s\n\nDo you want to remove those bindings?",
     button1 = "Unbind", button2 = CANCEL,
     OnAccept = function(_, list)
@@ -754,7 +754,7 @@ local function CheckKey(key)
     if free == 0 then
         return Say("Already bound: " .. table.concat(lines, ", ") .. ". Change it in that addon.")
     end
-    StaticPopup_Show("MACROTOOLBOX_FREE", table.concat(lines, "\n"), nil, list)
+    StaticPopup_Show(ns.KEY .. "_FREE", table.concat(lines, "\n"), nil, list)
 end
 
 -- ---------------------------------------------------------------- Fönstret
@@ -813,7 +813,7 @@ function U.Refresh()
 end
 
 local function CreateMain()
-    f = CreateFrame("Frame", "MacroToolboxFrame", UIParent, "PortraitFrameTemplate")
+    f = CreateFrame("Frame", ns.NAME .. "Frame", UIParent, "PortraitFrameTemplate")
     f:Hide()
     f:SetSize(W, H)
     f:SetFrameStrata("HIGH")
@@ -826,13 +826,13 @@ local function CreateMain()
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local p, _, rp, x, y = self:GetPoint()
-        MacroToolboxDB.pos = { p, rp, x, y }
+        ns.db.pos = { p, rp, x, y }
     end)
-    local pos = MacroToolboxDB.pos
+    local pos = ns.db.pos
     if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER") end
-    f:SetTitle("Macro Toolbox")
+    f:SetTitle(ns.TITLE)
     f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01")
-    tinsert(UISpecialFrames, "MacroToolboxFrame")
+    tinsert(UISpecialFrames, ns.NAME .. "Frame")
 
     local rx = LIST_W + 20 -- vänsterkant för högra halvan
 

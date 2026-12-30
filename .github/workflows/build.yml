@@ -3,7 +3,7 @@
 # - Varje push till main och varje pull request: zip-filen sparas som artifact
 #   (Actions -> körningen -> Artifacts längst ner).
 # - En tagg som v0.2.0: zip-filen läggs dessutom upp som en GitHub Release.
-#   Taggen måste stämma med "## Version:" i MacroToolbox.toc.
+#   Taggen måste stämma med "## Version:" i MacroToolbox_dev.toc.
 # - Kan också startas för hand: Actions -> Bygg -> Run workflow.
 
 name: Bygg
@@ -27,9 +27,9 @@ jobs:
       - name: Kontrollera att taggen stämmer med versionen
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          version=$(sed -n 's/^##[[:space:]]*Version:[[:space:]]*//p' MacroToolbox.toc | tr -d '\r' | head -n1)
+          version=$(sed -n 's/^##[[:space:]]*Version:[[:space:]]*//p' MacroToolbox_dev.toc | tr -d '\r' | head -n1)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Taggen $GITHUB_REF_NAME stämmer inte med versionen $version i MacroToolbox.toc"
+            echo "::error::Taggen $GITHUB_REF_NAME stämmer inte med versionen $version i MacroToolbox_dev.toc"
             exit 1
           fi
 

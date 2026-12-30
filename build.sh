@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Bygger en release-zip av MacroToolbox (Linux, macOS, Git Bash på Windows).
+# Bygger en release-zip av MacroToolbox från dev-mappen (Linux, macOS, Git Bash på Windows).
 #
-#   ./build.sh   -> dist/MacroToolbox-<version>.zip
+#   ./build.sh            -> dist/MacroToolbox-<version>.zip
+#   ./build.sh --install  -> installerar dessutom i ../MacroToolbox
 #
-# Tar .toc-filen och filerna som står i den (plus bilder och ljud) och packar
-# allt under MacroToolbox/ i zip-filen. Gör samma sak som build.ps1.
+# Gör samma sak som build.ps1: tar filerna som står i dev-.toc:en (plus bilder
+# och ljud), skriver om .toc-filen till den riktiga addonens namn och packar
+# allt under MacroToolbox/ i zip-filen.
 #
 # Packar med det första som finns av: zip, python3/python, PowerShell.
 
@@ -12,17 +14,19 @@ set -euo pipefail
 
 NAME=MacroToolbox
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INSTALL=0
 
 for arg in "$@"; do
     case "$arg" in
-        -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --install|-install|-Install|-i) INSTALL=1 ;;
+        -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Okänt argument: $arg" >&2; exit 1 ;;
     esac
 done
 
 die() { echo "Fel: $*" >&2; exit 1; }
 
-# --- Läs .toc --------------------------------------------------------------
+# --- Läs dev-.toc ----------------------------------------------------------
 shopt -s nullglob
 tocs=("$ROOT"/*.toc)
 shopt -u nullglob
@@ -65,11 +69,23 @@ for f in "${files[@]}"; do
     [ -f "$ROOT/$f" ] || die "filen '$f' står i .toc men finns inte."
 done
 
+# --- Gör om .toc till den riktiga versionen --------------------------------
+release=()
+for l in "${lines[@]}"; do
+    if [[ "$l" =~ ^\#\#[[:space:]]*Title: ]]; then
+        l="$(printf '%s' "$l" | sed -E 's/[[:space:]]*\|c[0-9a-fA-F]{8}\[DEV\]\|r//')"
+    fi
+    release+=("${l//MacroToolboxDev/$NAME}")
+done
+if leftovers="$(printf '%s\n' "${release[@]}" | grep -E 'Dev|DEV')"; then
+    die "dev-rester kvar i release-.toc:"$'\n'"$leftovers"
+fi
+
 # --- Bygg upp mappen som ska packas ----------------------------------------
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/$NAME"
-printf '%s\n' "${lines[@]}" > "$STAGE/$NAME/$NAME.toc"
+printf '%s\n' "${release[@]}" > "$STAGE/$NAME/$NAME.toc"
 for f in "${files[@]}"; do
     mkdir -p "$STAGE/$NAME/$(dirname "$f")"
     cp "$ROOT/$f" "$STAGE/$NAME/$f"
@@ -117,3 +133,13 @@ fi
 
 echo "Byggde $ZIP"
 echo "  version $version, $(( ${#files[@]} + 1 )) filer"
+
+# --- Installera i ../MacroToolbox (valfritt) -------------------------------
+if [ $INSTALL -eq 1 ]; then
+    TARGET="$(dirname "$ROOT")/$NAME"
+    [ "$TARGET" != "$ROOT" ] || die "dev-mappen heter $NAME, vägrar installera över sig själv."
+    [ ! -e "$TARGET/.git" ] || die "$TARGET är ett git-repo, rör det inte."
+    rm -rf "$TARGET"
+    cp -r "$STAGE/$NAME" "$TARGET"
+    echo "Installerade i $TARGET"
+fi

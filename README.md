@@ -24,6 +24,7 @@ knappen "Toolbox" i makrofönstret eller addon-menyn vid minimappen.
 
 | Fil | Innehåll |
 |---|---|
+| `Miljo.lua` | Dev eller riktig version, utifrån mappnamnet. |
 | `Logik.lua` | Utkast till makrotext. Inga WoW-anrop. |
 | `Data.lua` | Förmågor, föremål, platser och det som hålls med muspekaren. |
 | `Makron.lua` | Skapar, uppdaterar, hittar och tar bort makron. |
@@ -37,12 +38,31 @@ knappen "Toolbox" i makrofönstret eller addon-menyn vid minimappen.
 2. Packa upp den i `World of Warcraft\_forever_\Interface\AddOns\`, så att det blir en mapp som heter `MacroToolbox`.
 3. Starta spelet och skriv `/mtb`.
 
+## Dev-versionen
+
+Repot är dev-versionen och ska ligga i `Interface\AddOns\MacroToolbox_dev`:
+
+```
+git clone https://github.com/JoachimAberg/MacroToolbox.git MacroToolbox_dev
+```
+
+Den kan vara installerad samtidigt som den riktiga:
+
+| | Dev | Riktig |
+|---|---|---|
+| Titel i addonlistan | Macro Toolbox [DEV] | Macro Toolbox |
+| Kommando | `/mtbdev`, `/mtd` | `/mtb`, `/macrotoolbox`, `/makro` |
+| SavedVariables | `MacroToolboxDevDB`, `MacroToolboxDevCharDB` | `MacroToolboxDB`, `MacroToolboxCharDB` |
+
+Koden är densamma, bara `.toc`-filen skiljer. `Miljo.lua` känner av mappnamnet.
+Själva makrona ligger i spelet och delas av båda versionerna.
+
 ## Bygga och släppa
 
 GitHub bygger zip-filen automatiskt (`.github/workflows/build.yml`). En tagg som
 `v0.2.0` blir en Release med zip-filen.
 
-1. Höj `## Version:` i `MacroToolbox.toc`.
+1. Höj `## Version:` i `MacroToolbox_dev.toc`.
 2. Committa och tagga med samma version (annars stoppas bygget):
    ```
    git add -A
@@ -57,7 +77,8 @@ Varje push till `main` byggs också. Den zip-filen ligger under
 *Actions → Bygg → Run workflow*.
 
 Lokalt: `build.bat` (Windows) eller `./build.sh` (Linux, macOS, Git Bash).
-Zip-filen hamnar i `dist/`.
+Zip-filen hamnar i `dist/`. Med `-Install` / `--install` installeras den dessutom i
+`..\MacroToolbox` och ersätter det som ligger där.
 
-Nya filer måste läggas till i `MacroToolbox.toc`, annars kommer de inte med.
+Nya filer måste läggas till i `MacroToolbox_dev.toc`, annars kommer de inte med.
 Bilder och ljud (`.tga`, `.blp`, `.ogg`, `.mp3`) tas med ändå.

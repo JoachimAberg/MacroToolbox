@@ -1,18 +1,28 @@
 ﻿<#
 .SYNOPSIS
-    Bygger en release-zip av MacroToolbox.
+    Bygger en release-zip av MacroToolbox från dev-mappen.
 
 .DESCRIPTION
-    Tar .toc-filen och filerna som listas i den och packar allt i
-    dist\MacroToolbox-<version>.zip med mappen MacroToolbox\ i roten, redo att
-    packas upp i Interface\AddOns.
+    Tar filerna som listas i dev-versionens .toc, skriver om .toc-filen till den
+    riktiga addonens namn (MacroToolbox.toc, utan [DEV] och med de riktiga
+    SavedVariables) och packar allt i dist\MacroToolbox-<version>.zip med mappen
+    MacroToolbox\ i roten, redo att packas upp i Interface\AddOns.
 
     Bara filer som står i .toc-filen (plus ev. bilder/ljud) kommer med, så .git,
     dist, byggskript och dokumentation hamnar aldrig i zip-filen.
 
+.PARAMETER Install
+    Installera även bygget i ..\MacroToolbox (ersätter innehållet där).
+    SavedVariables ligger i WTF-mappen och påverkas inte.
+
 .EXAMPLE
     .\build.ps1
+    .\build.ps1 -Install
 #>
+param(
+    [switch]$Install
+)
+
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -21,7 +31,7 @@ $Name  = 'MacroToolbox'
 $Root  = $PSScriptRoot
 $utf8  = New-Object System.Text.UTF8Encoding($false)
 
-# --- Läs .toc ------------------------------------------------------------
+# --- Läs dev-.toc --------------------------------------------------------
 $tocs = @(Get-ChildItem -LiteralPath $Root -Filter '*.toc' -File)
 if ($tocs.Count -ne 1) { throw "Hittade $($tocs.Count) .toc-filer i $Root, väntade exakt en." }
 $lines = [IO.File]::ReadAllLines($tocs[0].FullName, $utf8)
@@ -45,6 +55,14 @@ foreach ($f in $files) {
     }
 }
 
+# --- Gör om .toc till den riktiga versionen ------------------------------
+$release = foreach ($l in $lines) {
+    if ($l -match '^##\s*Title:') { $l = $l -replace '\s*\|c[0-9a-fA-F]{8}\[DEV\]\|r', '' }
+    $l -creplace 'MacroToolboxDev', $Name
+}
+$leftovers = @($release | Where-Object { $_ -cmatch 'Dev|DEV' })
+if ($leftovers.Count) { throw "Dev-rester kvar i release-.toc:`n$($leftovers -join "`n")" }
+
 # --- Packa zip -----------------------------------------------------------
 $dist = Join-Path $Root 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -56,7 +74,7 @@ $zip = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveM
 try {
     $entry = $zip.CreateEntry("$Name/$Name.toc", [IO.Compression.CompressionLevel]::Optimal)
     $writer = New-Object IO.StreamWriter($entry.Open(), $utf8)
-    $writer.Write(($lines -join "`n") + "`n")
+    $writer.Write(($release -join "`n") + "`n")
     $writer.Dispose()
 
     foreach ($f in $files) {
@@ -73,3 +91,17 @@ finally {
 
 Write-Host "Byggde $zipPath" -ForegroundColor Green
 Write-Host "  version $version, $($files.Count + 1) filer"
+
+# --- Installera i ..\MacroToolbox (valfritt) -----------------------------
+if ($Install) {
+    $addons = Split-Path $Root -Parent
+    $target = Join-Path $addons $Name
+    if ($target -eq $Root) { throw 'Dev-mappen heter MacroToolbox, vägrar installera över sig själv.' }
+    if (Test-Path -LiteralPath (Join-Path $target '.git')) { throw "$target är ett git-repo, rör det inte." }
+
+    if (Test-Path -LiteralPath $target) {
+        Get-ChildItem -LiteralPath $target -Force | Remove-Item -Recurse -Force
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $addons)
+    Write-Host "Installerade i $target" -ForegroundColor Green
+}

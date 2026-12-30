@@ -2,24 +2,33 @@
 
 local ADDON, ns = ...
 
+local function LoadDB(name)
+    local db = _G[name] or {}
+    db.drafts = db.drafts or {}
+    _G[name] = db
+    return db
+end
+
 EventUtil.ContinueOnAddOnLoaded(ADDON, function()
-    MacroToolboxDB = MacroToolboxDB or {}
-    MacroToolboxDB.drafts = MacroToolboxDB.drafts or {}
-    MacroToolboxCharDB = MacroToolboxCharDB or {}
-    MacroToolboxCharDB.drafts = MacroToolboxCharDB.drafts or {}
+    ns.db, ns.charDb = LoadDB(ns.SV_DB), LoadDB(ns.SV_CHAR)
 end)
 
-SLASH_MACROTOOLBOX1 = "/mtb"
-SLASH_MACROTOOLBOX2 = "/macrotoolbox"
-SLASH_MACROTOOLBOX3 = "/makro"
-SlashCmdList.MACROTOOLBOX = function() ns.UI.Toggle() end
+for i, cmd in ipairs(ns.SLASH_COMMANDS) do _G["SLASH_" .. ns.KEY .. i] = cmd end
+SlashCmdList[ns.KEY] = function() ns.UI.Toggle() end
 
-function MacroToolbox_OnAddonCompartmentClick() ns.UI.Toggle() end
+_G[ns.NAME .. "_OnAddonCompartmentClick"] = function() ns.UI.Toggle() end
 
 EventUtil.ContinueOnAddOnLoaded("Blizzard_MacroUI", function()
     local b = CreateFrame("Button", nil, MacroFrame, "UIPanelButtonTemplate")
-    b:SetSize(82, 22)
-    b:SetPoint("BOTTOMLEFT", 87, 4) -- mellan Ta bort och Nytt
-    b:SetText("Toolbox")
+    if ns.IS_DEV then
+        -- Under fönstret, så att den inte hamnar ovanpå den riktiga versionens knapp
+        b:SetSize(110, 22)
+        b:SetPoint("TOPLEFT", MacroFrame, "BOTTOMLEFT", 87, -2)
+        b:SetText("Toolbox DEV")
+    else
+        b:SetSize(82, 22)
+        b:SetPoint("BOTTOMLEFT", 87, 4) -- mellan Ta bort och Nytt
+        b:SetText("Toolbox")
+    end
     b:SetScript("OnClick", function() ns.UI.Open() end)
 end)

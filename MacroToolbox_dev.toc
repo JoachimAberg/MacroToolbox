@@ -1,13 +1,14 @@
 ## Interface: 16001
-## Title: Macro Toolbox
+## Title: Macro Toolbox |cffff8800[DEV]|r
 ## Notes: Build macros without writing them: several spells on one key, mouseover and gear swaps.
 ## Author: Joachim
 ## Version: 0.2.0
-## SavedVariables: MacroToolboxDB
-## SavedVariablesPerCharacter: MacroToolboxCharDB
+## SavedVariables: MacroToolboxDevDB
+## SavedVariablesPerCharacter: MacroToolboxDevCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Wrench_01
-## AddonCompartmentFunc: MacroToolbox_OnAddonCompartmentClick
+## AddonCompartmentFunc: MacroToolboxDev_OnAddonCompartmentClick
 
+Miljo.lua
 Logik.lua
 Data.lua
 Makron.lua
