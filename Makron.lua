@@ -42,21 +42,65 @@ function M.IndexOf(draft)
     return s and M.Find(s.name, s.perChar, s.body) or nil
 end
 
+-- Alla makron i spelet, karaktärens först. draft finns om makrot är sparat härifrån
+-- och ser likadant ut i spelet. Sist i varje grupp: utkast vars makro är borttaget.
 function M.All()
     local list = {}
     for _, perChar in ipairs({ true, false }) do
-        for i, d in ipairs(Store(perChar)) do
-            local index = M.IndexOf(d)
-            local _, icon = nil, nil
-            if index then _, icon = GetMacroInfo(index) end
-            list[#list + 1] = {
-                kind = "macro", draft = d, pos = i, perChar = perChar, index = index,
-                name = d.saved.name, icon = icon or L.AUTO_ICON,
-                sub = not index and "missing in game" or (perChar and "character" or "account"),
-            }
+        local where = perChar and "character" or "account"
+        local seen = {}
+        local first, last = Range(perChar)
+        for i = first, last do
+            local name, icon, body = GetMacroInfo(i)
+            if name then
+                local draft, changed
+                for _, d in ipairs(Store(perChar)) do
+                    if d.saved.name == name then
+                        seen[d] = true
+                        if Clean(d.saved.body) == Clean(body) then draft = draft or d else changed = true end
+                    end
+                end
+                list[#list + 1] = {
+                    kind = "macro", perChar = perChar, index = i, name = name, body = body or "",
+                    icon = icon or L.AUTO_ICON, draft = draft,
+                    sub = where .. (draft and "" or changed and ", changed in the game" or ", not imported"),
+                }
+            end
+        end
+        for _, d in ipairs(Store(perChar)) do
+            if not seen[d] then
+                list[#list + 1] = {
+                    kind = "macro", perChar = perChar, name = d.saved.name, body = d.saved.body,
+                    icon = L.AUTO_ICON, draft = d, sub = where .. ", missing in game",
+                }
+            end
         end
     end
     return list
+end
+
+-- Antal och max: karaktär, konto
+function M.Counts()
+    local nAcc, nChar = GetNumMacros()
+    return nChar, CHAR, nAcc, ACC
+end
+
+-- Gör ett utkast av ett makro som inte är sparat härifrån. Inget ändras i spelet
+-- förrän man trycker på Update. Returnerar utkast och en text att visa.
+function M.Import(entry)
+    local draft, text = L.Parse(entry.body, ns.Data.Lookup())
+    local note
+    if draft then
+        note = L.SameText(entry.body, text) and "Imported. Nothing changes until you press Update."
+            or "Imported, but written a little differently. Check the text before you press Update."
+    else
+        draft = L.NewDraft()
+        draft.raw, draft.why = entry.body, text
+    end
+    draft.name, draft.perChar = entry.name, entry.perChar
+    draft.saved = { name = entry.name, perChar = entry.perChar, body = entry.body }
+    draft.keepIcon = true -- spelet säger inte om ikonen är vald eller automatisk
+    return draft, note
 end
 
 local function Remember(draft, old)
@@ -90,12 +134,19 @@ function M.Save(draft, force)
     local index = M.IndexOf(draft)
     local other = M.Find(name, draft.perChar)
     local sameScope = old and old.perChar == draft.perChar
-    if other and other ~= index and not force then return nil, "exists", name end
+    if draft.keepIcon and not draft.icon and index then
+        -- nil = rör inte ikonen. En kopia får den ikon som syns nu.
+        icon = not sameScope and not body:lower():find("^#showtooltip") and select(2, GetMacroInfo(index)) or icon
+        if sameScope then icon = nil end
+    end
+    -- Två makron i spelet kan heta likadant. Det är bara en krock om namnet är nytt.
+    local mine = index and sameScope and name == old.name
+    if other and other ~= index and not mine and not force then return nil, "exists", name end
 
     if index and sameScope then
         index = EditMacro(index, name, icon, body)
     elseif other then
-        index = EditMacro(other, name, icon, body)
+        index = EditMacro(other, name, icon or L.IconFor(draft, body), body)
     else
         local nAcc, nChar = GetNumMacros()
         if draft.perChar and nChar >= CHAR then return nil, "You already have the maximum number of character macros (" .. CHAR .. ")." end
@@ -114,11 +165,14 @@ end
 function M.Delete(entry)
     if InCombatLockdown() then return false, "Macros can't be deleted in combat." end
     if MacroFrame and MacroFrame:IsShown() then HideUIPanel(MacroFrame) end
-    local index = M.IndexOf(entry.draft)
-    if index then DeleteMacro(index) end
+    local index = M.Find(entry.name, entry.perChar, entry.body)
+    if index and Clean(select(3, GetMacroInfo(index))) == Clean(entry.body) then DeleteMacro(index) end
     local store = Store(entry.perChar)
     for i = #store, 1, -1 do
-        if store[i] == entry.draft then table.remove(store, i) end
+        -- Även ett gammalt utkast till ett makro som ändrats i spelet
+        if store[i] == entry.draft or (store[i].saved.name == entry.name and not M.Find(entry.name, entry.perChar)) then
+            table.remove(store, i)
+        end
     end
     return true
 end
@@ -134,7 +188,7 @@ function M.SyncForms()
             if index and Clean(select(3, GetMacroInfo(index))) == Clean(d.saved.body) then
                 local body, fits = L.Compile(d)
                 if fits then
-                    EditMacro(index, d.saved.name, L.IconFor(d, body), body)
+                    EditMacro(index, d.saved.name, not d.keepIcon and L.IconFor(d, body) or d.icon, body)
                     d.saved.body, d.saved.forms = body, forms
                     print(ns.TITLE .. ": updated \"" .. d.saved.name .. "\" because your forms or stances have changed.")
                 end

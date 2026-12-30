@@ -11,6 +11,7 @@
 --       stances = { [form-ID] = { name, icon, rows = { ... } } },  -- 0 = ingen form
 --       gear = { [modifier] = { set = "Tank", slots = { [16] = item } } },
 --   }
+--   Ett makro som inte går att visa som rader har i stället raw = "hela texten".
 --   action = { kind = "spell"|"item"|"slot", text, name, icon, id, target,
 --              helpful, harmful, rez }
 --   Sekvens: action = { kind = "seq", steps = { action, ... },
@@ -111,6 +112,12 @@ end
 
 -- Används modifiern någonstans i makrot?
 function L.ModUsed(draft, mod)
+    if draft.raw then
+        for args in draft.raw:lower():gmatch("mod%a*:([^,%]]+)") do
+            if args:find(mod, 1, true) then return true end
+        end
+        return false
+    end
     return L.FirstRow(draft, { mod }) ~= nil or GearUsed(draft.gear[mod])
 end
 
@@ -150,6 +157,7 @@ function L.FromSteps(steps, old)
 end
 
 function L.IsEmpty(draft)
+    if draft.raw then return not draft.raw:find("%S") end
     if next(draft.rows) or next(draft.stances or {}) then return false end
     for _, g in pairs(draft.gear) do if GearUsed(g) then return false end end
     return true
@@ -418,6 +426,7 @@ end
 -- Bygger makrot. Blir det för långt provas kortare varianter i tur och ordning.
 -- Returnerar text, får plats (true/false), förkortat (true/false)
 function L.Compile(draft)
+    if draft.raw then return draft.raw, #draft.raw <= L.MAX, false end
     if L.IsEmpty(draft) then return "", true, false end
     -- Spelet väljer själv rätt ikon så länge raderna är det enda i makrot
     local simple = not draft.rows.always
@@ -453,6 +462,8 @@ end
 
 -- Namnet i fältet, annars ett förslag efter innehållet
 function L.NameFor(draft)
+    -- Ett importerat makro får behålla sitt namn precis som det är
+    if draft.saved and draft.name == draft.saved.name then return draft.name end
     local n = (draft.name or ""):gsub('"', ""):gsub("^%s+", ""):gsub("%s+$", "")
     if n ~= "" then return L.Trim(n, L.MAX_NAME) end
     local first = L.FirstRow(draft, { "none", "shift", "ctrl", "alt", "shiftctrl", "shiftalt", "ctrlalt", "always" })
@@ -466,6 +477,7 @@ end
 -- Statisk ikon när det inte finns något för #showtooltip att visa
 function L.IconFor(draft, body)
     if draft.icon then return draft.icon end
+    if draft.raw then return L.AUTO_ICON end
     if body:find("^#showtooltip") and (L.FirstRow(draft, L.ROWS) or draft.rows.always or FirstGearTip(draft)) then return L.AUTO_ICON end
     local first = L.FirstRow(draft, { "none", "shift", "ctrl", "alt", "always" })
     if first and first.icon then return first.icon end

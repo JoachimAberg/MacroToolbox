@@ -17,6 +17,7 @@ local source = "spells"              -- "spells", "items", "slots", "macros"
 local selRow, selMod, selSlot = "none", "none", nil
 local selStance                      -- form-ID, nil = alla former
 local allRanks = false
+local showChar, showAcc = true, true -- vilka makron listan visar
 local rows, cells, steps, srcTabs = {}, {}, {}, {}
 
 local ROW_DEFS = {
@@ -87,13 +88,16 @@ local function Tooltip(owner, a)
         GameTooltip:SetText("Cast sequence")
         for i, st in ipairs(a.steps) do GameTooltip:AddLine(i .. ". " .. (st.text or st.name), 1, 1, 1) end
         GameTooltip:AddLine("Click the icon to edit.", 0.5, 0.8, 1)
+    elseif not a.id and a.kind ~= "macro" then
+        GameTooltip:SetText(a.text or a.name)
+        GameTooltip:AddLine("This character doesn't have it.", 1, 0.5, 0.4)
     elseif a.kind == "spell" then GameTooltip:SetSpellByID(a.id)
     elseif a.kind == "slot" then
         if not GameTooltip:SetInventoryItem("player", a.id) then GameTooltip:SetText(a.name) end
     elseif a.kind == "macro" then
         GameTooltip:SetText(a.name)
-        GameTooltip:AddLine(a.draft.saved.body, 1, 1, 1)
-        GameTooltip:AddLine("Click to edit. Drag to an action bar.", 0.5, 0.8, 1)
+        GameTooltip:AddLine(a.body, 1, 1, 1)
+        GameTooltip:AddLine((a.draft and "Click to edit." or "Click to import.") .. " Drag to an action bar.", 0.5, 0.8, 1)
     elseif a.link then GameTooltip:SetHyperlink(a.link)
     elseif a.id then GameTooltip:SetHyperlink("item:" .. a.id) end
     GameTooltip:Show()
@@ -259,6 +263,7 @@ local function SourceList()
         if source == "items" and page == "gear" then
             ok = ok and a.equip and (not selSlot or L.Fits(a.loc, selSlot))
         end
+        if source == "macros" then ok = ok and ((a.perChar and showChar) or (not a.perChar and showAcc)) end
         if source == "items" and page == "seq" then ok = ok and a.usable end
         if ok then out[#out + 1] = a end
     end
@@ -267,19 +272,35 @@ end
 
 local EMPTY = {
     spells = "No spells found.", items = "No items found.",
-    slots = "No slots found.", macros = "You haven't saved any macros from here yet.",
+    slots = "No slots found.", macros = "No macros found.",
 }
 
 local function RefreshList()
     if not f:IsShown() then return end
     local list = SourceList()
+    if source == "macros" then
+        local nChar, maxChar, nAcc, maxAcc = M.Counts()
+        f.onlyChar.label:SetText(("Character (%d/%d)"):format(nChar, maxChar))
+        f.onlyAcc.label:SetText(("Account (%d/%d)"):format(nAcc, maxAcc))
+    end
     f.listData:Flush()
     f.listData:InsertTable(list)
     f.empty:SetText(#list == 0 and EMPTY[source] or "")
 end
 
 local function PickSource(a)
-    if a.kind == "macro" then return LoadDraft(a.draft) end
+    if a.kind == "macro" then
+        if a.draft then return LoadDraft(a.draft) end
+        local d, note = M.Import(a)
+        LoadDraft(d)
+        return Say(note, true)
+    end
+    if draft.raw then
+        -- Skriv in namnet där markören står i texten
+        f.preview:Insert(a.kind == "slot" and tostring(a.id) or a.text or a.name)
+        draft.raw = f.preview:GetText()
+        return U.Refresh()
+    end
     if page == "gear" then
         if a.kind == "item" then return SetGear(selSlot, a) end
         return Say("Pick an item for the gear swap, or switch to the Keybind tab.")
@@ -352,6 +373,9 @@ local function SetSource(id)
     source = id
     for key, b in pairs(srcTabs) do b:SetEnabled(key ~= id) end
     f.ranks:SetShown(id == "spells")
+    f.onlyChar:SetShown(id == "macros")
+    f.onlyAcc:SetShown(id == "macros")
+    if id == "macros" then f.onlyChar:Update() f.onlyAcc:Update() end
     RefreshList()
 end
 
@@ -381,6 +405,12 @@ local function CreateList()
     f.ranks = Check(box, "Show lower ranks", "Lower ranks are written with their rank in the macro. The highest is written without it, so the macro keeps up when you learn a new rank.",
         function() return allRanks end, function(v) allRanks = v RefreshList() end)
     f.ranks:SetPoint("BOTTOMLEFT", 6, 4)
+    f.onlyChar = Check(box, "Character", "Show macros that belong to this character.",
+        function() return showChar end, function(v) showChar = v RefreshList() end)
+    f.onlyChar:SetPoint("BOTTOMLEFT", 6, 4)
+    f.onlyAcc = Check(box, "Account", "Show macros shared by all your characters.",
+        function() return showAcc end, function(v) showAcc = v RefreshList() end)
+    f.onlyAcc:SetPoint("BOTTOMLEFT", 132, 4)
 
     local scroll = CreateFrame("Frame", nil, box, "WowScrollBoxList")
     scroll:SetPoint("TOPLEFT", 6, -60)
@@ -678,6 +708,40 @@ local function RefreshSeq()
         or "Add at least two steps to make a sequence. With a single step it is a normal spell.")
 end
 
+-- ---------------------------------------------------------------- Textmakron
+
+-- Visas i stället för flikarna när makrot inte går att visa som rader
+local function CreateRaw(parent)
+    local p = CreateFrame("Frame", nil, parent)
+    p:SetAllPoints()
+    local title = Text(p, "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -20)
+    title:SetText("Text macro")
+    p.why = Text(p, "GameFontHighlight")
+    p.why:SetWordWrap(true)
+    p.why:SetPoint("TOPLEFT", 16, -50)
+    p.why:SetPoint("TOPRIGHT", -16, -50)
+    local help = Text(p, "GameFontHighlight")
+    help:SetWordWrap(true)
+    help:SetPoint("TOPLEFT", p.why, "BOTTOMLEFT", 0, -14)
+    help:SetPoint("TOPRIGHT", p.why, "BOTTOMRIGHT", 0, -14)
+    help:SetText("You can edit it as text in the box below. Click a spell or item in the list to insert its name at the cursor.")
+    local again = Button(p, "Try as rows", 120, function()
+        local d, text = L.Parse(draft.raw, D.Lookup())
+        if not d then
+            draft.why = text
+            U.Refresh()
+            return Say("Still can't be shown as rows.")
+        end
+        d.name, d.perChar, d.saved = draft.name, draft.perChar, draft.saved
+        d.icon, d.keepIcon = draft.icon, draft.keepIcon
+        LoadDraft(d)
+        Say("Converted. Nothing changes until you save.", true)
+    end, "Reads the text again and turns it into rows, if you have changed the part that couldn't be shown.")
+    again:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -16)
+    f.rawPage = p
+end
+
 -- ---------------------------------------------------------------- Fliken Utrustning
 
 local function CreateGear(parent)
@@ -860,7 +924,7 @@ end
 
 local function Warnings(body, fits, short)
     if not fits then
-        return "|cffff5555Too long. Remove something, or use a saved set for the gear.|r"
+        return "|cffff5555Too long. " .. (draft.raw and "Shorten the text.|r" or "Remove something, or use a saved set for the gear.|r")
     end
     local missing = L.MissingStances(draft)
     if #missing > 0 then
@@ -879,23 +943,30 @@ end
 
 function U.Refresh()
     if not f or not f:IsShown() then return end
-    f.rowsPage:SetShown(page == "rows")
-    f.seqPage:SetShown(page == "seq")
-    f.gearPage:SetShown(page == "gear")
-    f.pageRows:SetEnabled(page ~= "rows")
-    f.pageSeq:SetEnabled(page ~= "seq")
-    f.pageGear:SetEnabled(page ~= "gear")
-    if page == "rows" then RefreshRows() elseif page == "seq" then RefreshSeq() else RefreshGear() end
+    local raw = draft.raw ~= nil
+    f.rowsPage:SetShown(page == "rows" and not raw)
+    f.seqPage:SetShown(page == "seq" and not raw)
+    f.gearPage:SetShown(page == "gear" and not raw)
+    f.rawPage:SetShown(raw)
+    f.pageRows:SetEnabled(page ~= "rows" and not raw)
+    f.pageSeq:SetEnabled(page ~= "seq" and not raw)
+    f.pageGear:SetEnabled(page ~= "gear" and not raw)
+    -- Den första rutan är "bara den här karaktären", resten gäller bara rader
+    for i = 2, #f.checks do f.checks[i]:SetShown(not raw) end
+    if raw then
+        f.rawPage.why:SetText("This macro can't be shown as rows: " .. (draft.why or "unknown reason") .. ".")
+    elseif page == "rows" then RefreshRows() elseif page == "seq" then RefreshSeq() else RefreshGear() end
     for _, c in ipairs(f.checks) do c:Update() end
 
     local body, fits, short = L.Compile(draft)
     f.body = body
-    f.preview:SetText(body)
+    if f.preview:GetText() ~= body then f.preview:SetText(body) end
     f.count:SetText((fits and "" or "|cffff5555") .. #body .. " / " .. L.MAX)
     f.warn:SetText(Warnings(body, fits, short))
     f.save:SetEnabled(fits and body ~= "")
     local index = M.IndexOf(draft)
-    f.save:SetText(index and "Update" or "Create macro")
+    local copy = index and draft.saved.perChar ~= draft.perChar
+    f.save:SetText(copy and "Save as copy" or index and "Update" or "Create macro")
     f.pick:SetEnabled(index ~= nil)
 
     local icon = draft.icon
@@ -939,7 +1010,7 @@ local function CreateMain()
     f.icon:SetScript("OnReceiveDrag", function() TakeCursor(function(a) draft.icon = a.icon U.Refresh() end) end)
     f.icon:SetScript("OnClick", function(_, button)
         if TakeCursor(function(a) draft.icon = a.icon U.Refresh() end) then return end
-        if button == "RightButton" then draft.icon = nil U.Refresh() else PickupSaved() end
+        if button == "RightButton" then draft.icon, draft.keepIcon = nil, nil U.Refresh() else PickupSaved() end
     end)
     f.icon:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1000,6 +1071,7 @@ local function CreateMain()
     CreateRows(inset)
     CreateSeq(inset)
     CreateGear(inset)
+    CreateRaw(inset)
 
     AddCheck(f, rx, -432, "TOPLEFT", "Show icon and tooltip", "Adds #showtooltip, so the icon follows the modifier you hold down.", "showtooltip")
     AddCheck(f, rx + 170, -432, "TOPLEFT", "Start attack", "Adds /startattack if the target is hostile.", "startattack")
@@ -1018,8 +1090,16 @@ local function CreateMain()
     f.preview:SetFontObject("ChatFontNormal")
     f.preview:SetWidth(W - rx - 54)
     f.preview:SetHeight(20)
-    -- Går att markera och kopiera, men inte att ändra
-    f.preview:SetScript("OnTextChanged", function(self, user) if user then self:SetText(f.body or "") end end)
+    -- Går att markera och kopiera. Bara textmakron går att ändra här.
+    f.preview:SetScript("OnTextChanged", function(self, user)
+        if not user then return end
+        if draft.raw then
+            draft.raw = self:GetText()
+            U.Refresh()
+        else
+            self:SetText(f.body or "")
+        end
+    end)
     f.preview:SetScript("OnEscapePressed", f.preview.ClearFocus)
     scroll:SetScrollChild(f.preview)
     f.count = Text(box, "GameFontDisableSmall", "RIGHT")

@@ -242,3 +242,40 @@ function D.CursorUsable()
     local kind = GetCursorInfo()
     return kind == "spell" or kind == "petaction" or kind == "item"
 end
+
+-- ---------------------------------------------------------------- Import
+
+-- Uppslag för L.Parse. Listorna hämtas en gång per import.
+function D.Lookup()
+    local spells, items, forms
+    local find = {}
+
+    function find.spell(text)
+        spells = spells or D.Spells()
+        local want = text:gsub("^!", ""):gsub("%(%)$", ""):lower()
+        for _, s in ipairs(spells) do
+            if s.text:lower() == want or (not s.low and s.name:lower() == want)
+                or (s.sub ~= "" and (s.name .. "(" .. s.sub .. ")"):lower() == want) then
+                return s
+            end
+        end
+    end
+
+    function find.item(text)
+        if text:lower():find("^item:%d+$") then return D.ItemByLink(text:lower()) end
+        items = items or D.Items()
+        for _, it in ipairs(items) do if it.name:lower() == text:lower() then return it end end
+    end
+
+    function find.form(index)
+        forms = forms or D.Stances()
+        for _, st in ipairs(forms) do if st.index == index then return st end end
+    end
+
+    function find.slot(slot) return D.SLOT_NAME[slot] or ("Slot " .. slot) end
+    function find.slotIcon(slot)
+        local it = D.Worn(slot)
+        return it and it.icon or D.EmptySlotTexture(slot)
+    end
+    return find
+end

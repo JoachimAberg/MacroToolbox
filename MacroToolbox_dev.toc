@@ -2,7 +2,7 @@
 ## Title: Macro Toolbox |cffff8800[DEV]|r
 ## Notes: Build macros without writing them: several spells on one key, mouseover and gear swaps.
 ## Author: Joachim
-## Version: 0.4.0
+## Version: 0.5.0
 ## SavedVariables: MacroToolboxDevDB
 ## SavedVariablesPerCharacter: MacroToolboxDevCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Wrench_01
@@ -10,6 +10,7 @@
 
 Miljo.lua
 Logik.lua
+Tolka.lua
 Data.lua
 Makron.lua
 Tangent.lua

@@ -21,8 +21,9 @@ Dra minimapknappen för att flytta den. `/mtb minimap` döljer eller visar den.
 - "Always first" används före raderna, t.ex. en trinket.
 - "Check key" ser om t.ex. Shift+1 redan är bunden till något annat.
 - Blir makrot över 255 tecken kortas det automatiskt (`item:ID` i stället för namn).
-- Bara makron som sparats härifrån går att öppna igen. Ändringar som gjorts i
-  spelets makrofönster skrivs över när du trycker på Update.
+- **Macros** visar alla makron, både kontots och karaktärens. Klicka på ett för att
+  importera det. Inget ändras i spelet förrän du trycker på Update. Makron som inte går
+  att visa som rader (t.ex. `/run` eller `[combat]`) öppnas som redigerbar text.
 
 ## Filer
 
@@ -30,6 +31,7 @@ Dra minimapknappen för att flytta den. `/mtb minimap` döljer eller visar den.
 |---|---|
 | `Miljo.lua` | Dev eller riktig version, utifrån mappnamnet. |
 | `Logik.lua` | Utkast till makrotext. Inga WoW-anrop. |
+| `Tolka.lua` | Färdig makrotext till utkast, vid import. Inga WoW-anrop. |
 | `Data.lua` | Förmågor, föremål, platser och det som hålls med muspekaren. |
 | `Makron.lua` | Skapar, uppdaterar, hittar och tar bort makron. |
 | `Tangent.lua` | Krockar mellan modifiers och andra bindningar. |
