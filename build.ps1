@@ -43,6 +43,9 @@ $version = ($versionLine -replace '^##\s*Version:\s*', '').Trim()
 # Filerna som addonen laddar (rader som inte är tomma eller kommentarer)
 $files = @($lines | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' -and -not $_.StartsWith('#') })
 
+# Licensen måste följa med när addonen sprids
+$files += 'LICENSE'
+
 # Bilder och ljud som inte står i .toc men refereras från koden
 $media = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include *.tga, *.blp, *.ogg, *.mp3 |
     Where-Object { $_.FullName -notmatch '\\(\.git|dist)\\' } |
@@ -51,7 +54,7 @@ $files = @($files + $media | Select-Object -Unique)
 
 foreach ($f in $files) {
     if (-not (Test-Path -LiteralPath (Join-Path $Root $f) -PathType Leaf)) {
-        throw "Filen '$f' står i .toc men finns inte."
+        throw "Filen '$f' ska med i zip-filen men finns inte."
     }
 }
 

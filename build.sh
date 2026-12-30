@@ -56,6 +56,9 @@ for l in "${lines[@]}"; do
     files+=("${f//\\//}")
 done
 
+# Licensen måste följa med när addonen sprids
+files+=("LICENSE")
+
 # Bilder och ljud som inte står i .toc men refereras från koden
 while IFS= read -r -d '' m; do
     rel="${m#"$ROOT"/}"
@@ -66,7 +69,7 @@ done < <(find "$ROOT" \( -path "$ROOT/.git" -o -path "$ROOT/dist" \) -prune -o \
     -type f \( -iname '*.tga' -o -iname '*.blp' -o -iname '*.ogg' -o -iname '*.mp3' \) -print0)
 
 for f in "${files[@]}"; do
-    [ -f "$ROOT/$f" ] || die "filen '$f' står i .toc men finns inte."
+    [ -f "$ROOT/$f" ] || die "filen '$f' ska med i zip-filen men finns inte."
 done
 
 # --- Gör om .toc till den riktiga versionen --------------------------------

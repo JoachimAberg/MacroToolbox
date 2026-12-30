@@ -83,4 +83,8 @@ Zip-filen hamnar i `dist/`. Med `-Install` / `--install` installeras den dessuto
 `..\MacroToolbox` och ersätter det som ligger där.
 
 Nya filer måste läggas till i `MacroToolbox_dev.toc`, annars kommer de inte med.
-Bilder och ljud (`.tga`, `.blp`, `.ogg`, `.mp3`) tas med ändå.
+Bilder och ljud (`.tga`, `.blp`, `.ogg`, `.mp3`) och `LICENSE` tas med ändå.
+
+## Licens
+
+MIT, se [`LICENSE`](LICENSE).
